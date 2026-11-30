@@ -642,6 +642,10 @@ static RECORD_CURSOR_POS_RUNNING: AtomicBool = AtomicBool::new(false);
 // We need to do some special handling for macOS when using the legacy mode.
 #[cfg(target_os = "macos")]
 static LAST_KEY_LEGACY_MODE: AtomicBool = AtomicBool::new(true);
+#[cfg(target_os = "macos")]
+lazy_static::lazy_static! {
+    static ref LAST_MOUSE_MODIFIERS: Mutex<Vec<Key>> = Mutex::new(Vec::new());
+}
 // We use enigo to
 // 1. Simulate mouse events
 // 2. Simulate the legacy mode key events
@@ -1293,18 +1297,23 @@ pub fn handle_mouse_simulation_(evt: &MouseEvent, conn: i32) {
     let evt_type = evt.mask & MOUSE_TYPE_MASK;
     let mut en = ENIGO.lock().unwrap();
     #[cfg(target_os = "macos")]
-    en.set_ignore_flags(enigo_ignore_flags());
+    {
+        en.set_ignore_flags(false);
+        log::trace!(
+            "mouse type={} mods={:?} ignore={}",
+            evt_type,
+            evt.modifiers,
+            enigo_ignore_flags()
+        );
+        set_mouse_flags_from_event(&mut en, evt);
+    }
     #[cfg(not(target_os = "macos"))]
     let mut to_release = Vec::new();
     if evt_type == MOUSE_TYPE_DOWN {
         fix_modifiers(&evt.modifiers[..], &mut en, 0);
-        #[cfg(target_os = "macos")]
-        en.reset_flag();
+        #[cfg(not(target_os = "macos"))]
         for ref ck in evt.modifiers.iter() {
             if let Some(key) = MODIFIER_MAP.get(&ck.value()) {
-                #[cfg(target_os = "macos")]
-                en.add_flag(key);
-                #[cfg(not(target_os = "macos"))]
                 if key != &Key::CapsLock && key != &Key::NumLock {
                     if !get_modifier_state(key.clone(), &mut en) {
                         en.key_down(key.clone()).ok();
@@ -1469,6 +1478,8 @@ pub fn handle_mouse_simulation_(evt: &MouseEvent, conn: i32) {
     for key in to_release {
         en.key_up(key.clone());
     }
+    #[cfg(target_os = "macos")]
+    en.set_ignore_flags(enigo_ignore_flags());
 }
 
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
@@ -1748,6 +1759,27 @@ fn add_flags_to_enigo(en: &mut Enigo, key_event: &KeyEvent) {
         if let Some(key) = KEY_MAP.get(&ck.value()) {
             en.add_flag(key);
         }
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn set_mouse_flags_from_event(en: &mut Enigo, evt: &MouseEvent) {
+    let evt_type = evt.mask & MOUSE_TYPE_MASK;
+    let mut cached = LAST_MOUSE_MODIFIERS.lock().unwrap();
+    let keys: Vec<Key> = if evt.modifiers.is_empty() && evt_type == MOUSE_TYPE_UP {
+        cached.clone()
+    } else {
+        evt.modifiers
+            .iter()
+            .filter_map(|ck| MODIFIER_MAP.get(&ck.value()).cloned())
+            .collect()
+    };
+    en.reset_flag();
+    for key in &keys {
+        en.add_flag(key);
+    }
+    if evt_type == MOUSE_TYPE_DOWN {
+        *cached = keys;
     }
 }
 
