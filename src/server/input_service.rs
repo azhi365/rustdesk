@@ -1299,13 +1299,15 @@ pub fn handle_mouse_simulation_(evt: &MouseEvent, conn: i32) {
     #[cfg(target_os = "macos")]
     {
         en.set_ignore_flags(false);
-        log::trace!(
-            "mouse type={} mods={:?} ignore={}",
-            evt_type,
-            evt.modifiers,
-            enigo_ignore_flags()
-        );
         set_mouse_flags_from_event(&mut en, evt);
+        if evt_type == MOUSE_TYPE_DOWN || evt_type == MOUSE_TYPE_UP {
+            log::warn!(
+                "mouse click evt: type={} buttons={} mods={:?}",
+                evt_type,
+                buttons,
+                evt.modifiers
+            );
+        }
     }
     #[cfg(not(target_os = "macos"))]
     let mut to_release = Vec::new();
