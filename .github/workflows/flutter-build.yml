@@ -14,7 +14,7 @@ on:
         default: false
       macos-only:
         type: boolean
-        default: false
+        default: true
 
 # NOTE: F-Droid builder script 'flutter/build_fdroid.sh' reads environment
 # variables from this workflow!
