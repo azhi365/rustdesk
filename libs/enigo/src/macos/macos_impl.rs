@@ -272,6 +272,13 @@ impl MouseControllable for Enigo {
         }
         self.last_click_time = Some(now);
         let (current_x, current_y) = Self::mouse_location();
+        log::warn!(
+            "enigo mouse down: pos=({},{}) flags={:?} click_state={}",
+            current_x,
+            current_y,
+            self.flags,
+            self.multiple_click
+        );
         let (button, event_type, btn_value) = match button {
             MouseButton::Left => (CGMouseButton::Left, CGEventType::LeftMouseDown, None),
             MouseButton::Middle => (CGMouseButton::Center, CGEventType::OtherMouseDown, None),
@@ -311,6 +318,12 @@ impl MouseControllable for Enigo {
 
     fn mouse_up(&mut self, button: MouseButton) {
         let (current_x, current_y) = Self::mouse_location();
+        log::warn!(
+            "enigo mouse up: pos=({},{}) flags={:?}",
+            current_x,
+            current_y,
+            self.flags
+        );
         let (button, event_type, btn_value) = match button {
             MouseButton::Left => (CGMouseButton::Left, CGEventType::LeftMouseUp, None),
             MouseButton::Middle => (CGMouseButton::Center, CGEventType::OtherMouseUp, None),
