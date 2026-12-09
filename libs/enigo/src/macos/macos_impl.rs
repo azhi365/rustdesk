@@ -112,6 +112,7 @@ pub struct Enigo {
     double_click_interval: u32,
     last_click_time: Option<std::time::Instant>,
     multiple_click: i64,
+    last_down_pos: Option<(MouseButton, (i32, i32))>,
     ignore_flags: bool,
     flags: CGEventFlags,
     char_to_vkey_map: Map<String, Map<char, CGKeyCode>>,
@@ -191,6 +192,7 @@ impl Default for Enigo {
             },
             double_click_interval,
             multiple_click: 1,
+            last_down_pos: None,
             last_click_time: None,
             ignore_flags: false,
             flags: CGEventFlags::CGEventFlagNull,
@@ -272,6 +274,7 @@ impl MouseControllable for Enigo {
         }
         self.last_click_time = Some(now);
         let (current_x, current_y) = Self::mouse_location();
+        self.last_down_pos = Some((button, (current_x, current_y)));
         log::warn!(
             "enigo mouse down: pos=({},{}) flags={:?} click_state={}",
             current_x,
@@ -317,7 +320,16 @@ impl MouseControllable for Enigo {
     }
 
     fn mouse_up(&mut self, button: MouseButton) {
-        let (current_x, current_y) = Self::mouse_location();
+        // Java/AWT only synthesizes mouseClicked when press and release share
+        // the exact position; a one-pixel drift between the two reads turns the
+        // sequence into a drag and IDEA ignores the click.
+        let (current_x, current_y) = match self.last_down_pos {
+            Some((down_button, pos)) if down_button == button => {
+                self.last_down_pos = None;
+                pos
+            }
+            _ => Self::mouse_location(),
+        };
         log::warn!(
             "enigo mouse up: pos=({},{}) flags={:?}",
             current_x,
