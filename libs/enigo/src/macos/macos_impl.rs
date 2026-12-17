@@ -320,13 +320,17 @@ impl MouseControllable for Enigo {
     fn mouse_up(&mut self, button: MouseButton) {
         // Java/AWT only synthesizes mouseClicked when press and release share
         // the exact position; a one-pixel drift between the two reads turns the
-        // sequence into a drag and IDEA ignores the click.
+        // sequence into a drag and IDEA ignores the click. Keep the down
+        // position only when the pointer did not actually move, otherwise a
+        // window drag would snap back on release.
+        let current = Self::mouse_location();
         let (current_x, current_y) = match self.last_down_pos {
-            Some((down_button, pos)) if down_button == button => {
+            Some((down_button, _)) if down_button == button => {
+                let pos = crate::mouse_up_position(button, self.last_down_pos, current);
                 self.last_down_pos = None;
                 pos
             }
-            _ => Self::mouse_location(),
+            _ => current,
         };
         log::warn!(
             "enigo mouse up: pos=({},{}) flags={:?}",

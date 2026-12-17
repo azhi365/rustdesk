@@ -498,6 +498,25 @@ pub trait KeyboardControllable {
     fn get_key_state(&mut self, key: Key) -> bool;
 }
 
+#[cfg(any(target_os = "macos", test))]
+pub(crate) fn mouse_up_position(
+    button: MouseButton,
+    down: Option<(MouseButton, (i32, i32))>,
+    current: (i32, i32),
+) -> (i32, i32) {
+    const MAX_CLICK_DRIFT: i32 = 1;
+    match down {
+        Some((down_button, pos))
+            if down_button == button
+                && (current.0 - pos.0).abs() <= MAX_CLICK_DRIFT
+                && (current.1 - pos.1).abs() <= MAX_CLICK_DRIFT =>
+        {
+            pos
+        }
+        _ => current,
+    }
+}
+
 #[cfg(any(target_os = "android", target_os = "ios"))]
 struct Enigo;
 
@@ -523,5 +542,28 @@ use std::fmt;
 impl fmt::Debug for Enigo {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "Enigo")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mouse_up_uses_current_position_after_drag() {
+        let down = Some((MouseButton::Left, (100, 200)));
+        assert_eq!(
+            mouse_up_position(MouseButton::Left, down, (300, 250)),
+            (300, 250)
+        );
+    }
+
+    #[test]
+    fn mouse_up_uses_down_position_for_click_within_one_pixel() {
+        let down = Some((MouseButton::Left, (100, 200)));
+        assert_eq!(
+            mouse_up_position(MouseButton::Left, down, (101, 199)),
+            (100, 200)
+        );
     }
 }
