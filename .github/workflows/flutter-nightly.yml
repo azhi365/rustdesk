@@ -19,3 +19,4 @@ jobs:
       upload-artifact: true
       upload-tag: "nightly"
       macos-only: true
+      macos-x86-only: true
